@@ -1822,6 +1822,19 @@
       </dl>
     </div>
 
+    <div class="bug" id="W-124" style="--bc:#d03b3b">
+      <div class="bh"><code class="bid">W-124</code><b>客户发语音，读屏把相邻的图片和语音并读成一个气泡「[图片] [语音]」，程序把这几个占位字当成了语音转写：没去点「转文字」，AI 照着占位字回了客户</b><span class="bst open">已修复 · 1.25.53 已推送待装机</span></div>
+      <dl>
+        <dt>现场</dt><dd>10-21 15:24，电脑 C 上一位客户连发一张图片和一条语音。程序读聊天画面时把这两条读成了一个气泡，文字是「[图片] [语音]」。服务端记录这一轮「语音已转写」（<code>llm_call_provenance</code> 07:24:58Z，<code>voiceTranscribed=true</code>），AI 回复里说语音没转出来。</dd>
+        <dt>影响</dt><dd>客户的语音内容没被读到，AI 按空内容作答；本该触发的「语音没转写就不回」保护也没生效。</dd>
+        <dt>原因</dt><dd><code>cloudpc/windows-weixin/vision.py</code> 的 <code>_resolve_voice_transcript</code> 有三个转写来源，第 3 个（最新一条左侧气泡就是语音那条时，把它的文字当转写）只认逐字等于「[语音]」的气泡为语音；「[图片] [语音]」不逐字相等，于是被当成了客户说的话、成了转写。端上因此以为转过了，不点「转文字」；<code>runner.py</code> 里「没转写不回」那道闸也只认逐字的「[语音]」，同样放行。服务端 <code>src/lib/wecom/voice-transcript.ts</code> 的 <code>parseVoiceTranscript</code> 只核对转写是不是本轮消息的一部分，占位字恰好是，也照收。</dd>
+        <dt>怎么修</dt><dd>已做（wecom-chat #2347，1.25.53）：① 新增 <code>is_placeholder_only</code>（整段只有媒体占位和 / 或语音时长，如「[图片] [语音]」、<code>15"</code>）和 <code>is_voice_like</code>（这类并读气泡也按语音认）；② 三个转写来源都不再接受只有占位的文字，补转写和「没转写不回」闸改用新判定，占位字被清空后照常去点「转文字」；③ 服务端 <code>parseVoiceTranscript</code> 同口径兜底，占位字不算转写。电脑端测试 2473 条通过。<br>待做：三台装上 1.25.53。</dd>
+        <dt>验证</dt><dd>回归测试覆盖「[图片] [语音]」、纯时长、正常转写三种情况；没有独立检验；装机后还没有真实语音样本。</dd>
+        <dt>还没解决</dt><dd>同一会话 15:38 那条回复被删改过（<code>weixin_reply_rewritten</code>），删掉了模型原话里的一句，是否属于程序问题还没查。</dd>
+        <dt>相关</dt><dd><a href="#W-106">W-106</a>（同一电脑上销售手发消息补记）。</dd>
+        <dt>怎么验收</dt><dd>装上 1.25.53 后，客户发语音时日志出现点「转文字」的记录（<code>voice_translate</code>），服务端不再出现转写内容只有占位字的 <code>voiceTranscribed=true</code>。</dd>
+      </dl>
+    </div>
     <div class="bug" id="W-127" style="--bc:#d03b3b">
       <div class="bh"><code class="bid">W-127</code><b>销售电脑开着 Clash 全局代理，程序连中转全部 SSLError：电脑 A 失联约 29.5 小时，启动时也下载不了新版，关掉 VPN 才升级成功</b><span class="bst wait">1.26.3 已加自动直连 · 待真机触发验证</span></div>
       <dl>
@@ -1935,7 +1948,7 @@
 </div>
 <div id="tip" role="tooltip"></div>
 
-<script src="/akke/personal-wechat-pc-bug-guide.js?v=hb710200683"></script>
+<script src="/akke/personal-wechat-pc-bug-guide.js?v=h4d508c789c"></script>
 <script>
 const API_BASE = "https://wecom-chat.vercel.app/api/public/weixin-pc-live";
 const MACHINES = [
