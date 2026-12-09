@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案例产线 8 步拆解</title>
+<style>
+:root{
+  --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --ink2:#55565b; --ink3:#8a8b90; --line:#e4e2dc;
+  --prog:#2f6bd8; --prog-bg:#e9f0fd; --ai:#d9482b; --ai-bg:#fdeee9; --hu:#1f9d55; --hu-bg:#e6f6ec;
+  --warn:#b7791f; --warn-bg:#fdf3e1; --gray-bg:#efeee9; --hl:#fff1a8; --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141416; --card:#1e1f22; --ink:#ececee; --ink2:#b4b5ba; --ink3:#86878d; --line:#33343a;
+  --prog:#7fa8f5; --prog-bg:#1f2a40; --ai:#f08a70; --ai-bg:#3a2420; --hu:#5fd394; --hu-bg:#1b3527;
+  --warn:#e5b45a; --warn-bg:#3a2f1a; --gray-bg:#2a2b30; --hl:#5a4f14;}}
+:root[data-theme="dark"]{
+  --bg:#141416; --card:#1e1f22; --ink:#ececee; --ink2:#b4b5ba; --ink3:#86878d; --line:#33343a;
+  --prog:#7fa8f5; --prog-bg:#1f2a40; --ai:#f08a70; --ai-bg:#3a2420; --hu:#5fd394; --hu-bg:#1b3527;
+  --warn:#e5b45a; --warn-bg:#3a2f1a; --gray-bg:#2a2b30; --hl:#5a4f14;}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+img,video{max-width:100%;display:block;border-radius:8px;background:var(--gray-bg)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 60px}
+header{padding:26px 0 6px}
+h1{font-size:25px;line-height:1.3;margin:0 0 6px}
+.lead{color:var(--ink2);margin:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi b{display:block;font-size:24px;line-height:1.2}
+.kpi span{color:var(--ink3);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--ink2);margin:6px 0 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.d-prog{background:var(--prog)} .d-ai{background:var(--ai)} .d-hu{background:var(--hu)}
+nav{position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin:14px -16px 0;padding:8px 16px;display:flex;gap:6px;overflow-x:auto}
+nav a{flex:0 0 auto;text-decoration:none;color:var(--ink2);font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:20px 0;scroll-margin-top:56px}
+h2{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2 .no{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:15px;flex:0 0 auto}
+h3{font-size:15px;margin:18px 0 8px;color:var(--ink2)}
+.sub{color:var(--ink2);margin:0 0 12px}
+.muted{color:var(--ink3);font-size:13px}
+.st{font-size:12px;padding:3px 8px;border-radius:999px;font-weight:600}
+.st.ok{background:var(--hu-bg);color:var(--hu)} .st.part{background:var(--warn-bg);color:var(--warn)}
+/* 总览 8 格 */
+.ov{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ov a{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--card)}
+.ov img{border-radius:0;aspect-ratio:4/3;object-fit:cover;width:100%}
+.ov .t{padding:8px 10px}
+.ov .t b{display:block;font-size:14px}
+.ov .bar{display:flex;height:6px}
+.ov .bar i{display:block}
+/* 输入→处理→产出 三栏 */
+.ipo{display:grid;grid-template-columns:1fr 34px 1.1fr 34px 1fr;align-items:stretch;gap:0;margin:6px 0 4px}
+.ipo .col{border:1px solid var(--line);border-radius:var(--r);padding:10px;background:var(--bg)}
+.ipo .col > b{display:block;font-size:12px;color:var(--ink3);margin-bottom:6px;letter-spacing:.05em}
+.ipo .ar{display:grid;place-items:center;color:var(--ink3);font-size:20px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.thumbs img{aspect-ratio:1;object-fit:cover;width:100%;border-radius:6px}
+.chip{display:flex;gap:6px;align-items:flex-start;font-size:13px;padding:6px 8px;border-radius:8px;margin:0 0 5px}
+.chip:last-child{margin:0}
+.chip.prog{background:var(--prog-bg)} .chip.ai{background:var(--ai-bg)} .chip.hu{background:var(--hu-bg)}
+.chip em{font-style:normal;font-weight:700;font-size:11px;flex:0 0 auto;padding-top:1px}
+.chip.prog em{color:var(--prog)} .chip.ai em{color:var(--ai)} .chip.hu em{color:var(--hu)}
+.big{font-size:28px;font-weight:700;line-height:1.1}
+/* 第 2 步矩阵 */
+.mx{overflow-x:auto;margin:0 -4px}
+.mx table{border-collapse:separate;border-spacing:4px;min-width:760px;width:100%}
+.mx th{font-size:12px;color:var(--ink3);font-weight:500;text-align:center;padding:2px}
+.mx th.r{text-align:left;font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap}
+.mx td{vertical-align:top;width:13.5%}
+.cell{position:relative;border-radius:8px;overflow:hidden;aspect-ratio:3/4;background:var(--gray-bg);border:2px solid transparent}
+.cell img,.cell video{width:100%;height:100%;object-fit:cover;border-radius:0}
+.cell .lb{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:3px 5px;background:rgba(0,0,0,.6);color:#fff;line-height:1.3}
+.cell.src{border-color:var(--line)} .cell.gen{border-color:var(--ai)} .cell.pg{border-color:var(--prog)}
+.cell.todo{border:2px dashed var(--warn);display:grid;place-items:center;text-align:center;font-size:12px;color:var(--warn);padding:6px}
+.cell.no{border:2px dashed var(--line);display:grid;place-items:center;text-align:center;font-size:12px;color:var(--ink3);padding:6px}
+.mlegend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink2);margin:8px 0}
+.mlegend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:2px solid}
+.ml-src::before{border-color:var(--line)!important} .ml-gen::before{border-color:var(--ai)!important} .ml-pg::before{border-color:var(--prog)!important}
+.ml-todo::before{border:2px dashed var(--warn)!important} .ml-no::before{border:2px dashed var(--ink3)!important}
+/* 横条图 */
+.bars{display:grid;gap:7px}
+.brow{display:grid;grid-template-columns:150px 1fr 44px;gap:8px;align-items:center;font-size:13px}
+.brow .trk{height:16px;background:var(--gray-bg);border-radius:4px;overflow:hidden}
+.brow .trk i{display:block;height:100%;border-radius:4px}
+.brow .v{text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.list{margin:0;padding:0;list-style:none;font-size:13px}
+.list li{padding:6px 8px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:baseline}
+.list li .n{color:var(--ink3);width:20px;flex:0 0 auto}
+.ovl{background:var(--hl);border-radius:4px;padding:0 4px;font-size:12px}
+.pick{font-weight:700;color:var(--hu)}
+/* 时间轴（第 6 步） */
+.tl{display:flex;gap:2px;margin:6px 0 4px;min-width:720px}
+.tlw{overflow-x:auto}
+.tl .sg{position:relative;border-radius:6px;overflow:hidden;height:150px;background:var(--gray-bg)}
+.tl .sg img{width:100%;height:100%;object-fit:cover;border-radius:0}
+.tl .sg .k{position:absolute;top:3px;left:3px;font-size:11px;font-weight:700;background:rgba(0,0,0,.65);color:#fff;border-radius:4px;padding:1px 5px}
+.tl .sg .ty{position:absolute;left:0;right:0;bottom:0;height:5px}
+.tlx{display:flex;gap:2px;min-width:720px;font-size:11px;color:var(--ink3)}
+.tlx div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+table.t th{color:var(--ink3);font-weight:500}
+.vid{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+.note{background:var(--warn-bg);border-left:3px solid var(--warn);padding:9px 12px;border-radius:8px;font-size:13px;margin:10px 0 0}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cap{font-size:12px;color:var(--ink3);margin-top:3px}
+.todo-list{margin:0;padding-left:18px;font-size:14px}
+.todo-list li{margin:4px 0}
+@media (max-width:760px){
+  .kpis{grid-template-columns:repeat(2,1fr)} .ov{grid-template-columns:repeat(2,1fr)}
+  .ipo{grid-template-columns:1fr} .ipo .ar{transform:rotate(90deg);height:28px}
+  .two,.vid{grid-template-columns:1fr} .g4{grid-template-columns:repeat(2,1fr)}
+  .brow{grid-template-columns:110px 1fr 40px}
+}
+/* v8 第 2 步：按房间只列用到的素材 */
+.rmx{display:grid;gap:10px}
+.rrow{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.rname{font-weight:600;font-size:14px;padding-top:4px}
+.rname span{display:block;font-weight:400;font-size:12px;color:var(--ink3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.tile{margin:0}
+.tile .cell{aspect-ratio:3/4}
+.tile .cell img.contain{object-fit:contain;background:#1d1d1f}
+.tile figcaption{font-size:12px;line-height:1.35;margin-top:4px}
+.tile figcaption b{display:block;font-weight:600}
+.tile figcaption span{color:var(--ink3)}
+/* v8 第 7 步：封面统一 3:4，尾图（9:16）整张放进同样大小的格子 */
+.covers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.covers img{width:100%;aspect-ratio:3/4;object-fit:cover}
+.covers img.endc{object-fit:contain;background:#f3efe6}
+.lists{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.lists img{width:100%;aspect-ratio:3/4;object-fit:cover}
+/* v8 第 8 步：两个视频并排，数据放下面 */
+.vid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px}
+.vid2 video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000}
+.vstats{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.list li .n{width:34px;white-space:nowrap}
+@media (max-width:760px){
+  .rrow{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .covers{grid-template-columns:repeat(2,1fr)}
+  .lists{grid-template-columns:repeat(3,1fr)}
+  .vstats{grid-template-columns:1fr}
+}
+/* v8b：第 2 步 6 列矩阵、第 6 步逐段播放 */
+.mx6{min-width:640px!important}
+.mx6 td{width:16%}
+.use{display:block;font-size:11px;color:var(--ink3);margin-top:3px;line-height:1.3}
+.use.on{color:var(--hu);font-weight:600}
+.segs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.seg{margin:0}
+.seg video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000}
+.seg figcaption{font-size:12px;margin-top:4px;display:flex;justify-content:space-between;gap:6px}
+.seg figcaption span{color:var(--ink3)}
+@media (max-width:760px){.segs{grid-template-columns:repeat(2,1fr)}}
+
+#user .vid2{grid-template-columns:repeat(2,minmax(0,260px));justify-content:start}
+.cmpwrap{display:grid;gap:8px;margin-top:6px}
+.chead,.crow{display:grid;grid-template-columns:52px 1fr 1fr 1fr;gap:10px;align-items:start}
+.chead{font-size:12px;color:var(--ink3);padding:0 8px}
+.crow{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}
+.crow.warn{border-left-color:var(--warn)} .crow.ai{border-left-color:var(--ai)} .crow.prog{border-left-color:var(--prog)} .crow.hu{border-left-color:var(--hu)}
+.ctag{font-size:12px;font-weight:700;text-align:center;border-radius:6px;padding:2px 0}
+.crow.warn .ctag{background:var(--warn-bg);color:var(--warn)} .crow.ai .ctag{background:var(--ai-bg);color:var(--ai)} .crow.prog .ctag{background:var(--prog-bg);color:var(--prog)} .crow.hu .ctag{background:var(--hu-bg);color:var(--hu)}
+.cside{display:grid;grid-template-columns:72px 1fr;gap:8px;font-size:12.5px}
+.cside p,.cdiff{margin:0;font-size:12.5px;line-height:1.5}
+.cdiff{color:var(--ink2)}
+.cimg{position:relative}
+.cimg img{width:72px;aspect-ratio:9/16;object-fit:cover;border-radius:6px}
+.cimg .dur{position:absolute;left:3px;bottom:3px;font-size:10px;background:rgba(0,0,0,.65);color:#fff;border-radius:3px;padding:0 3px}
+.cimg .none{width:72px;aspect-ratio:9/16;border:2px dashed var(--line);border-radius:6px;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--ink3);padding:4px}
+.ctable td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:760px){.chead{display:none}.crow{grid-template-columns:1fr}.ctag{justify-self:start;padding:2px 8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>案例04 视频制作 · 拆成产品的 8 步</h1>
+  <p class="lead">把这条复刻视频（厦门集美，商品房 5 处柜子）的制作过程，按产品流程的 8 步拆开：每一步拿到什么、谁做了什么、产出了什么。</p>
+  <div class="kpis">
+    <div class="kpi"><b>8 步</b><span>全部走完 · 成片 v10 待你确认</span></div>
+    <div class="kpi"><b>2 → 8</b><span>每间素材：量尺图、安装照 → 8 种</span></div>
+    <div class="kpi"><b>68.4 秒</b><span>v10 成片 · 10 段（照案例03 做法）</span></div>
+    <div class="kpi"><b>$6.63</b><span>品牌版成片用到的模型花费。本案共花 $17.84 = 成片用到 $6.63 + 试过又弃用 $10.93 + 用户版 $0.28；高级渲染原图是 10/16 那轮生成的，不在这笔账里。明细见下方「花费」一节</span></div>
+  </div>
+  <div class="legend"><span><i class="dot d-prog"></i>程序</span><span><i class="dot d-ai"></i>AI</span><span><i class="dot d-hu"></i>人工（只做确认、挑选、写意见）</span></div>
+</header>
+
+<nav>
+  <a href="#ov">总览</a><a href="#s1">1 上传物料</a><a href="#s2">2 图片拆解</a><a href="#s3">3 剧本拆解</a><a href="#s4">4 物料优化</a><a href="#s5">5 选剧本</a><a href="#s6">6 分段生成</a><a href="#s7">7 封面尾图</a><a href="#s8">8 拼接确认</a><a href="#todo">待补</a><a href="#user">用户版对比</a>
+</nav>
+
+<section id="ov">
+  <h2>总览：8 步 · 每步谁在做</h2>
+  <p class="sub">每格下面的色条是这一步各类节点的个数占比（蓝 = 程序，红 = AI，绿 = 人工）。</p>
+  <div class="ov">
+    <a href="#s1"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step1/before_05.jpg" alt=""><div class="bar"><i style="flex:1;background:var(--prog)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>1 上传物料</b><span class="muted">37 张图 + 报价表</span></div></a>
+    <a href="#s2"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_canbian.jpg" alt=""><div class="bar"><i style="flex:1;background:var(--prog)"></i><i style="flex:4;background:var(--ai)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>2 图片拆解</b><span class="muted">5 间 × 6 种 + 动画</span></div></a>
+    <a href="#s3"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_ciwo2.jpg" alt=""><div class="bar"><i style="flex:2;background:var(--prog)"></i><i style="flex:2;background:var(--ai)"></i><i style="flex:2;background:var(--hu)"></i></div><div class="t"><b>3 剧本拆解</b><span class="muted">4 条需求 · 10 个痛点 · 选 3</span></div></a>
+    <a href="#s4"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step4/chat_06.jpg" alt=""><div class="bar"><i style="flex:2;background:var(--prog)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>4 物料优化</b><span class="muted">4 张聊天截图脱敏</span></div></a>
+    <a href="#s5"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_04.jpg" alt=""><div class="bar"><i style="flex:2;background:var(--prog)"></i><i style="flex:1;background:var(--ai)"></i><i style="flex:2;background:var(--hu)"></i></div><div class="t"><b>5 选剧本</b><span class="muted">2 个剧本打分 · 选 A</span></div></a>
+    <a href="#s6"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v9_07.jpg" alt=""><div class="bar"><i style="flex:2;background:var(--prog)"></i><i style="flex:1;background:var(--ai)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>6 分段生成</b><span class="muted">10 段 · 首尾钩子单独</span></div></a>
+    <a href="#s7"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/cover_v10_34.jpg" alt=""><div class="bar"><i style="flex:1;background:var(--prog)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>7 封面尾图</b><span class="muted">3 个系列 + 名片尾图</span></div></a>
+    <a href="#s8"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10.jpg" alt=""><div class="bar"><i style="flex:2;background:var(--prog)"></i><i style="flex:1;background:var(--hu)"></i></div><div class="t"><b>8 拼接确认</b><span class="muted">v10 成片 68.4 秒</span></div></a>
+  </div>
+</section>
+
+<section id="s1">
+  <h2><span class="no">1</span>上传物料 <span class="st ok">完成</span></h2>
+  <p class="sub">用户（或运营）把这一单的原始物料传上来，程序自动按类型归类、数数量、标出缺的。</p>
+  <div class="ipo">
+    <div class="col"><b>输入</b>
+      <div class="thumbs"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step1/before_01.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step1/after_02.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step1/chat_01.jpg" alt=""></div>
+      <div class="cap">量尺照、安装照、聊天截图、报价表</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>处理</b>
+      <div class="chip prog"><em>程序</em>按文件类型和水印日期归类；裁掉量尺软件的二维码条</div>
+      <div class="chip hu"><em>人工</em>看一眼清单，确认没传错</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>产出：物料清单</b>
+      <div class="bars">
+        <div class="brow"><span>量尺照（使用前）</span><span class="trk"><i style="width:86%;background:var(--prog)"></i></span><span class="v">12</span></div>
+        <div class="brow"><span>安装照（使用后）</span><span class="trk"><i style="width:93%;background:var(--prog)"></i></span><span class="v">13</span></div>
+        <div class="brow"><span>聊天截图</span><span class="trk"><i style="width:86%;background:var(--prog)"></i></span><span class="v">12</span></div>
+        <div class="brow"><span>订单 / 报价表</span><span class="trk"><i style="width:8%;background:var(--prog)"></i></span><span class="v">1</span></div>
+        <div class="brow"><span>评价</span><span class="trk"><i style="width:0"></i></span><span class="v" style="color:var(--warn)">0</span></div>
+      </div></div>
+  </div>
+  <div class="note">缺「评价」：这一单没有评价截图，后面不生成评价内容。安装照原有 14 张，其中 1 张是带签名电话的验收单，不上页面。</div>
+</section>
+
+<section id="s2">
+  <h2><span class="no">2</span>图片元素拆解（装修版） <span class="st ok">完成</span></h2>
+  <p class="sub">每间房从 2 张原图（量尺图、安装照）出发，固定扩成 6 种图片元素；另有成片 v10 用到的动画素材。</p>
+  <div class="ipo">
+    <div class="col"><b>输入：每间 2 张</b>
+      <div class="thumbs" style="grid-template-columns:1fr 1fr"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_canbian.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_canbian.jpg" alt=""></div>
+      <div class="cap">量尺图（带尺寸） · 安装照</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>处理</b>
+      <div class="chip ai"><em>AI</em>量尺图 → 破败版；安装照 → 初级渲染 → 高级渲染 → 生活化场景图（Nano Banana Pro）</div>
+      <div class="chip ai"><em>AI</em>破败版 → 高级渲染 3D 变身（可灵 2.5 首尾帧）</div>
+      <div class="chip ai"><em>AI</em>3D 设计图、楼外示意、工序视频、安装视频</div>
+      <div class="chip hu"><em>人工</em>每张点「确认 / 调整」</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>产出</b><div class="big">5 间 × 6 种</div><div class="cap">30 张图片元素 + 成片用到的 12 个动画素材</div></div>
+  </div>
+  <h3>每间 6 种图片元素（横向可滑动）</h3>
+  <div class="mlegend"><span class="ml-src">原图</span><span class="ml-gen">AI 生成</span></div>
+  <div class="mx"><table class="mx6">
+    <tr><th></th><th>① 量尺原图</th><th>② 破败版</th><th>③ 安装原图</th><th>④ 初级渲染</th><th>⑤ 高级渲染</th><th>⑥ 生活化场景图</th></tr>
+    <tr><th class="r">餐边柜</th><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_canbian.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 7 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_canbian.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 1、2、5 段</span></td><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_canbian.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 7 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/basic_canbian.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_canbian.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 1、9 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/life_canbian.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 10 段</span></td></tr>
+    <tr><th class="r">主卧衣柜</th><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_zhuwo.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_zhuwo.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 2、3 段</span></td><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_zhuwo.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 7 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/basic_zhuwo.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_zhuwo.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 9 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/life_zhuwo.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td></tr>
+    <tr><th class="r">次卧1</th><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_ciwo1.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_ciwo1.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 2、3 段</span></td><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_ciwo1.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/basic_ciwo1.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_ciwo1.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 9 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/life_ciwo1.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td></tr>
+    <tr><th class="r">次卧2</th><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_ciwo2.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_ciwo2.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 2、4 段</span></td><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_ciwo2.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/basic_ciwo2.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_ciwo2.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 9 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/life_ciwo2.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td></tr>
+    <tr><th class="r">阳台储物柜</th><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/before_yangtai.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_yangtai.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 2、4 段</span></td><td><div class="cell src"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/after_yangtai.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 7 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/basic_yangtai.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ai_yangtai.jpg" alt="" loading="lazy"></div><span class="use on">成片 第 9 段</span></td><td><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/life_yangtai.jpg" alt="" loading="lazy"></div><span class="use">成片未用</span></td></tr>
+  </table></div>
+  <p class="muted">破败版：以量尺图同机位为底，AI 改成墙皮剥落、霉斑、杂物的老旧状态。初级渲染：安装照撕掉保护膜、去掉杂物。高级渲染：在初级渲染上加灯光、软装的效果图；v10 起成片的 3D 变身就以它为终点（上下扩成竖版，柜门数量和分缝已对照原图逐张看过），之前的终点是 AI 按量尺机位另画的完工图，柜子样式和实物对不上。生活化场景图：有人在用的生活画面。格子下面标了 v10 成片用在第几段（段号同第 6 步）。入户鞋柜没有安装照，6 种凑不齐，不列。</p>
+  <h3>成片里的动画素材</h3>
+  <div class="tiles"><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/r3dh_canbian.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_canbian.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>餐边柜 3D 变身 · 破败版→高级渲染</b><span>第 1、9 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/r3dh_zhuwo.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_zhuwo.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>主卧衣柜 3D 变身 · 破败版→高级渲染</b><span>第 9 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/r3dh_ciwo1.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_ciwo1.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>次卧1 3D 变身 · 破败版→高级渲染</b><span>第 9 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/r3dh_ciwo2.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_ciwo2.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>次卧2 3D 变身 · 破败版→高级渲染</b><span>第 9 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/r3dh_yangtai.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/old_yangtai.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>阳台储物柜 3D 变身 · 破败版→高级渲染</b><span>第 9 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/d3_canbian.jpg" alt="" class="contain"></div><figcaption><b>餐边柜 3D 设计图</b><span>第 6、7 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/d3_ciwo2.jpg" alt="" class="contain"></div><figcaption><b>次卧2 3D 设计图</b><span>第 6 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/build_canbian.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/build_canbian.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>师傅安装视频</b><span>第 7 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flowv_factory.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flow_factory.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>工厂开料</b><span>第 7 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flowv_deliver.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flow_deliver.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>板材送货</b><span>第 7 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flowv_door.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/flow_door.jpg" muted playsinline loop preload="none" onclick="this.paused?this.play():this.pause()"></video><span class="lb">点击播放</span></div><figcaption><b>装门板调五金</b><span>第 7 段</span></figcaption></figure><figure class="tile"><div class="cell gen"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step2/ext_0.jpg" alt=""></div><figcaption><b>楼外示意</b><span>第 1 段</span></figcaption></figure></div>
+  </section>
+
+<section id="s3">
+  <h2><span class="no">3</span>剧本元素拆解（通用） <span class="st ok">完成</span></h2>
+  <p class="sub">左边是从聊天里抓到的这位业主的需求（按重要程度打分），右边是行业通用痛点；两边重合的标黄。人从里面挑 3 个议题写脚本。</p>
+  <div class="ipo">
+    <div class="col"><b>输入</b><div class="big">12</div><div class="cap">张聊天截图 + 报价表</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>处理</b>
+      <div class="chip ai"><em>AI</em>抓业主需求并打分排序</div>
+      <div class="chip prog"><em>程序</em>和行业痛点库比对，标重合</div>
+      <div class="chip hu"><em>人工</em>勾 3 个议题</div>
+      <div class="chip ai"><em>AI</em>按议题写口播脚本</div>
+      <div class="chip prog"><em>程序</em>过抖+ 投放规范，命中的自动改写</div>
+      <div class="chip hu"><em>人工</em>逐句确认</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>产出</b><div class="big">9 句</div><div class="cap">口播脚本，每句标出处</div></div>
+  </div>
+  <div class="two">
+    <div><h3>A　业主专属需求（满分 10，打分规则是示例）</h3>
+      <div class="bars">
+        <div class="brow"><span><span class="ovl">①</span> 量尺条件 / 施工进度</span><span class="trk"><i style="width:70%;background:var(--ai)"></i></span><span class="v">7</span></div>
+        <div class="brow"><span><span class="ovl">②</span> 家电尺寸适配</span><span class="trk"><i style="width:70%;background:var(--ai)"></i></span><span class="v">7</span></div>
+        <div class="brow"><span>约量尺时间</span><span class="trk"><i style="width:40%;background:var(--ai)"></i></span><span class="v">4</span></div>
+        <div class="brow"><span><span class="ovl">③</span> 差价怎么补</span><span class="trk"><i style="width:20%;background:var(--ai)"></i></span><span class="v">2</span></div>
+      </div>
+      <p class="muted">「差价怎么补」店方没给结论（只反问「刚刚付了多少」），品牌版只把它列成业主的要求，不写答复；用户版不写。</p></div>
+    <div><h3>B　行业通用痛点（10 个）</h3>
+      <ul class="list">
+        <li><span class="n">1</span>多少钱 <span class="ovl">③ 弱</span></li>
+        <li><span class="n">2</span>会不会加钱</li>
+        <li><span class="n">3</span>什么板、环不环保</li>
+        <li><span class="n">4</span><span class="pick">✓ 什么时候能量尺</span> <span class="ovl">① 中</span></li>
+        <li><span class="n">5</span><span class="pick">✓ 家电尺寸放不放得下</span> <span class="ovl">② 中</span></li>
+        <li><span class="n">6</span>是不是真的</li>
+        <li><span class="n">7</span><span class="pick">✓ 小空间怎么用满</span></li>
+        <li><span class="n">8</span>用得久不久</li>
+        <li><span class="n">9</span>工期多久</li>
+        <li><span class="n">10</span>怎么找到你们</li>
+      </ul></div>
+  </div>
+  <h3>抖+ 规范检查：7 条规则，3 条命中、已自动改写</h3>
+  <table class="t">
+    <tr><th>规则</th><th>结果</th><th>改成</th></tr>
+    <tr><td>不能体现具体价格</td><td style="color:var(--ai)">命中</td><td>「上门一次另外收费」，金额删掉</td></tr>
+    <tr><td>不能说「已装好」</td><td style="color:var(--ai)">命中</td><td>「五月二十一号柜子安装」</td></tr>
+    <tr><td>结尾统一提示语</td><td style="color:var(--ai)">命中（缺）</td><td>自动补「案例仅供参考…效果图为设计示意」</td></tr>
+    <tr><td>AI 画面要声明</td><td style="color:var(--warn)">需标注</td><td>AI 楼外图角标「AI 生成，仅为示意」</td></tr>
+    <tr><td>全屋 / 全包 / 一站式 / ENF 级、赠送、绝对化用语</td><td style="color:var(--hu)">未命中</td><td>—</td></tr>
+  </table>
+</section>
+
+<section id="s4">
+  <h2><span class="no">4</span>其他物料优化（通用） <span class="st ok">完成</span></h2>
+  <p class="sub">聊天截图先脱敏（昵称、头像、电话打码）；缺的物料只做「丢了补齐」，不凭空编。</p>
+  <div class="ipo">
+    <div class="col"><b>输入</b><div class="thumbs" style="grid-template-columns:1fr 1fr"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step4/orig_01.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step4/orig_06.jpg" alt=""></div><div class="cap">原截图（页面上整张糊掉）</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>处理</b>
+      <div class="chip prog"><em>程序</em>按位置打码昵称、头像、电话</div>
+      <div class="chip prog"><em>程序</em>查缺：评价 0 张 → 标「缺」，不生成</div>
+      <div class="chip hu"><em>人工</em>逐张看一遍，确认看不出是谁</div></div>
+    <div class="ar">→</div>
+    <div class="col"><b>产出</b><div class="thumbs" style="grid-template-columns:1fr 1fr"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step4/chat_01.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step4/chat_06.jpg" alt=""></div><div class="cap">脱敏后 4 张（这里展示 2 张）</div></div>
+  </div>
+</section>
+
+<section id="s5">
+  <h2><span class="no">5</span>选择剧本 <span class="st ok">完成</span></h2>
+  <p class="sub">剧本按行业存放，越做越多。AI 看前 4 步的物料齐不齐给每个剧本打分，人可以改选。</p>
+  <div class="two">
+    <div><h3>装修定制 2 个剧本 · AI 打分</h3>
+      <div class="bars">
+        <div class="brow"><span class="pick">A 委托全过程 ✓</span><span class="trk"><i style="width:80%;background:var(--hu)"></i></span><span class="v">80</span></div>
+        <div class="brow"><span>B 三问三答</span><span class="trk"><i style="width:70%;background:var(--ai)"></i></span><span class="v">70</span></div>
+      </div>
+      <p class="muted">起始 100 分：必需物料缺一项扣 20，只有一部分扣 10；加分物料缺一项扣 5。A＝福州那条（案例03）的结构，B＝专题一的三问三答，都做过成片。AI 推荐 A，本单操作人确认 A。以后每做出一种新结构的成片，剧本库加一个。</p></div>
+    <div><h3>剧本 A 的过程点（= 第 6 步的片段）</h3>
+      <ul class="list">
+        <li><span class="n">1</span>前 3 秒钩子（单独一段）</li>
+        <li><span class="n">2–3</span>毛坯量尺快切 → 找门店拉群</li>
+        <li><span class="n">4–6</span>业主要求 → 梗句 → 3D 设计屏</li>
+        <li><span class="n">7–8</span>施工安装快切 → 时间字卡</li>
+        <li><span class="n">9</span>5 间变身走查</li>
+        <li><span class="n">10</span>结尾钩子（单独一段）</li>
+      </ul></div>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><span class="no">6</span>分段生成 <span class="st ok">完成</span></h2>
+  <p class="sub">按过程点切成 10 段，每段单独看、单独改；改哪段只重做哪段。时间轴格子宽度 = 该段在成片里的秒数，下面每段都能单独播放。v3 起每段的字幕、大字、贴纸、音效由程序按脚本逐帧合成（同案例03 v9），不再在粗剪片段上叠字。</p>
+  <div class="tlw">
+    <div class="tl">
+      <div class="sg" style="flex:4.9;cursor:pointer" onclick="playSeg(1)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_01.jpg" alt=""><span class="k">1</span><i class="ty" style="background:var(--warn)"></i></div>
+      <div class="sg" style="flex:5.5;cursor:pointer" onclick="playSeg(2)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_02.jpg" alt=""><span class="k">2</span><i class="ty" style="background:var(--prog)"></i></div>
+      <div class="sg" style="flex:4.8;cursor:pointer" onclick="playSeg(3)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_03.jpg" alt=""><span class="k">3</span><i class="ty" style="background:var(--prog)"></i></div>
+      <div class="sg" style="flex:6.3;cursor:pointer" onclick="playSeg(4)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_04.jpg" alt=""><span class="k">4</span><i class="ty" style="background:var(--prog)"></i></div>
+      <div class="sg" style="flex:5.1;cursor:pointer" onclick="playSeg(5)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_05.jpg" alt=""><span class="k">5</span><i class="ty" style="background:var(--prog)"></i></div>
+      <div class="sg" style="flex:5.3;cursor:pointer" onclick="playSeg(6)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_06.jpg" alt=""><span class="k">6</span><i class="ty" style="background:var(--ai)"></i></div>
+      <div class="sg" style="flex:10.8;cursor:pointer" onclick="playSeg(7)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v9_07.jpg" alt=""><span class="k">7</span><i class="ty" style="background:var(--ai)"></i></div>
+      <div class="sg" style="flex:2.2;cursor:pointer" onclick="playSeg(8)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_08.jpg" alt=""><span class="k">8</span><i class="ty" style="background:var(--prog)"></i></div>
+      <div class="sg" style="flex:19.5;cursor:pointer" onclick="playSeg(9)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_09.jpg" alt=""><span class="k">9</span><i class="ty" style="background:var(--ai)"></i></div>
+      <div class="sg" style="flex:4.1;cursor:pointer" onclick="playSeg(10)"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_10.jpg" alt=""><span class="k">10</span><i class="ty" style="background:var(--warn)"></i></div>
+    </div>
+    <div class="tlx"><div style="flex:4.9">钩子</div><div style="flex:5.5">量尺</div><div style="flex:4.8">拉群</div><div style="flex:6.3">业主要求</div><div style="flex:5.1">梗句</div><div style="flex:5.3">3D屏</div><div style="flex:10.8">施工</div><div style="flex:2.2">字卡</div><div style="flex:19.5">走查5间</div><div style="flex:4.1">结尾</div></div>
+  </div>
+  <h3>逐段播放（点上面时间轴的缩略图也能跳到对应段）</h3>
+  <div class="segs">
+    <figure class="seg" id="seg1"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_seg01.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_01.jpg" controls playsinline preload="none"></video><figcaption><b>1 钩子</b><span>4.9 秒</span></figcaption></figure>
+    <figure class="seg" id="seg2"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg02.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_02.jpg" controls playsinline preload="none"></video><figcaption><b>2 量尺</b><span>5.5 秒</span></figcaption></figure>
+    <figure class="seg" id="seg3"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg03.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_03.jpg" controls playsinline preload="none"></video><figcaption><b>3 拉群</b><span>4.8 秒</span></figcaption></figure>
+    <figure class="seg" id="seg4"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg04.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_04.jpg" controls playsinline preload="none"></video><figcaption><b>4 业主要求</b><span>6.3 秒</span></figcaption></figure>
+    <figure class="seg" id="seg5"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg05.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_05.jpg" controls playsinline preload="none"></video><figcaption><b>5 梗句</b><span>5.1 秒</span></figcaption></figure>
+    <figure class="seg" id="seg6"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg06.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_06.jpg" controls playsinline preload="none"></video><figcaption><b>6 3D屏</b><span>5.3 秒</span></figcaption></figure>
+    <figure class="seg" id="seg7"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v9_seg07.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v9_07.jpg" controls playsinline preload="none"></video><figcaption><b>7 施工</b><span>10.8 秒</span></figcaption></figure>
+    <figure class="seg" id="seg8"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg08.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_08.jpg" controls playsinline preload="none"></video><figcaption><b>8 字卡</b><span>2.2 秒</span></figcaption></figure>
+    <figure class="seg" id="seg9"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_seg09.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v10_09.jpg" controls playsinline preload="none"></video><figcaption><b>9 走查5间</b><span>19.5 秒</span></figcaption></figure>
+    <figure class="seg" id="seg10"><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_seg10.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step6/v8_10.jpg" controls playsinline preload="none"></video><figcaption><b>10 结尾</b><span>4.1 秒</span></figcaption></figure>
+  </div>
+  <script>function playSeg(i){document.querySelectorAll('.segs video').forEach(v=>v.pause());var f=document.getElementById('seg'+i);f.scrollIntoView({behavior:'smooth',block:'center'});f.querySelector('video').play();}</script>
+  <div class="mlegend" style="margin-top:6px"><span class="ml-todo" style="--x:0">钩子段（单独过程点）</span><span class="ml-pg">程序画面（字卡、气泡、快切）</span><span class="ml-gen">AI 画面（楼外、3D 屏、施工图、变身动画）</span></div>
+  <table class="t" style="margin-top:8px">
+    <tr><th>段</th><th>画面</th><th>口播</th></tr>
+    <tr><td>1 钩子</td><td>AI 楼外 + 红框圈一户 +「5处柜子 一次做完」大字弹入，接破旧版→高级渲染 3D 变身</td><td>这就是我在厦门集美的新房，五处柜子，一次全部做完。</td></tr>
+    <tr><td>2 量尺</td><td>破旧版 5 张快切（v7 起替换量尺照；鞋柜没有破旧版，拿掉）</td><td>这是量尺那天拍的：吊顶刚做好，地上铺着保护膜，电线还垂在外面。</td></tr>
+    <tr><td>3 拉群</td><td>破旧版 +「有大有小」花字盖章</td><td>四月十六号，我找了有大有小全屋定制，在群里约量尺。</td></tr>
+    <tr><td>4 业主要求</td><td>破旧版做底，程序画要求框，3 条逐条弹出（聊天原话）</td><td>我的要求就三条：进度先发群里看，蒸烤机尺寸要对上，差价怎么补说清楚。</td></tr>
+    <tr><td>5 梗句</td><td>👍 贴纸弹跳 +「安排！」花字</td><td>业主连机器尺寸都发来了，我们当然放在心上，照着机器留好位！</td></tr>
+    <tr><td>6 3D屏</td><td>电脑屏里的 3D 设计图 2 张</td><td>方案出来：餐边柜做拱形门，次卧榻榻米加书桌，阳台一整面储物柜。</td></tr>
+    <tr><td>7 施工</td><td>v6：量尺照 → 3D 方案 → 工厂开料 → 送货上门 → 师傅上门安装 → 装门板调五金 → 真实安装照 3 张（安装完成），每镜约 1 秒，黄字标注</td><td>（音效）</td></tr>
+    <tr><td>8 字卡</td><td>黑底打字机：4月17号量尺，5月21号柜子安装</td><td>（键盘音）</td></tr>
+    <tr><td>9 走查</td><td>每间：可灵「破旧版 → 高级渲染」3D 变身约 3.9 秒，变身完直接切下一间，标 k/5</td><td>（音效）</td></tr>
+    <tr><td>10 结尾</td><td>logo + 大字</td><td>厦门想做柜子的，直接评论区留言！</td></tr>
+  </table>
+  <div class="note">第 5 段梗句：依据是业主 4/22 把蒸烤一体机的宽高深发进群，店方口吻回应（同案例03 的梗句做法）。</div>
+</section>
+
+<section id="s7">
+  <h2><span class="no">7</span>封面图和尾图 <span class="st ok">完成</span></h2>
+  <p class="sub">封面按系列选，一个客户固定一个系列，列表页才统一；尾图是企业名片，统一收尾。</p>
+  <div class="covers">
+    <div><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/cover_v10_34.jpg" alt=""><div class="cap">系列 A v10（本单选用）</div></div>
+    <div><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/cover_B.jpg" alt=""><div class="cap">系列 B</div></div>
+    <div><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/cover_C.jpg" alt=""><div class="cap">系列 C</div></div>
+    <div><img class="endc" src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/end_card.jpg" alt=""><div class="cap">尾图（名片，门店信息占位）</div></div>
+  </div>
+  <h3>系列 A 在列表页的样子</h3>
+  <div class="lists">
+    <img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/list_A_canbian.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/list_A_zhuwo.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/list_A_ciwo1.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/list_A_ciwo2.jpg" alt=""><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step7/list_A_yangtai.jpg" alt="">
+  </div>
+  <p class="muted">v10 封面：大字用成片开头同一句「5处柜子 一次做完」，宋体特粗黄字黑描边，两行都压在上半张破败版上；下半张换成高级渲染（之前是 AI 另画的完工图），柜子完整露出来；中间白箭头，前后对比一眼看懂。文字都在 3:4 安全区里（抖音主页网格按 3:4 裁，信息流底部被标题挡住）。发布用竖版 9:16，列表页用 3:4。下面的列表页样张还是 v8 版式。</p>
+</section>
+
+<section id="s8">
+  <h2><span class="no">8</span>拼接 + 人工确认 <span class="st part">v10 待你确认</span></h2>
+  <p class="sub">程序把 10 段按时间轴合成，配上口播、字幕、音效和背景音乐（封面图用作发布封面，不进片头）；人工确认后甲方才能看到。甲方要改，可以退回前面任意一步。</p>
+  <div class="vid2">
+    <div><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10.jpg" controls playsinline preload="none"></video><div class="cap">v10 成片（开头和走房的 3D 变身终点换成高级渲染，其余同 v9）</div></div>
+    <div><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10_compare.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10_compare.jpg" controls playsinline preload="none"></video><div class="cap">左原片 · 右复刻（按段落对齐）</div></div>
+  </div>
+  <div class="vstats">
+    <div class="bars">
+        <div class="brow"><span>钩子（1）</span><span class="trk"><i style="width:7.2%;background:var(--warn)"></i></span><span class="v">4.9s</span></div>
+        <div class="brow"><span>叙事（2–8）</span><span class="trk"><i style="width:58.4%;background:var(--prog)"></i></span><span class="v">40.0s</span></div>
+        <div class="brow"><span>走查 5 间（9）</span><span class="trk"><i style="width:28.5%;background:var(--ai)"></i></span><span class="v">19.5s</span></div>
+        <div class="brow"><span>结尾钩子（10）</span><span class="trk"><i style="width:5.9%;background:var(--warn)"></i></span><span class="v">4.1s</span></div>
+    </div>
+    <table class="t">
+      <tr><td>总长</td><td>68.4 秒，响度 -16.3 LUFS，音画同步检查 0.995</td></tr>
+      <tr><td>口播</td><td>原片同款克隆声，语速 0.88（同案例03）</td></tr>
+      <tr><td>价格 / 装好</td><td>全片不出现具体金额，不说「已装好」</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="todo">
+  <h2>花费 · 还要你定的</h2>
+  <div class="two">
+    <div><h3>品牌版成片用到 $6.63（弃用的不算）</h3>
+      <div class="bars">
+        <div class="brow"><span>可灵 3D 变身 5 段（破败版→高级渲染）</span><span class="trk"><i style="width:26.4%;background:var(--ai)"></i></span><span class="v">$1.75</span></div><div class="brow"><span>可灵工序视频 3 段（开料 / 送货 / 装门板）</span><span class="trk"><i style="width:15.8%;background:var(--ai)"></i></span><span class="v">$1.05</span></div><div class="brow"><span>可灵安装视频 1 段（餐边柜）</span><span class="trk"><i style="width:5.3%;background:var(--ai)"></i></span><span class="v">$0.35</span></div><div class="brow"><span>破败版 5 张 + 它的底图（量尺图→现场图）5 张</span><span class="trk"><i style="width:22.6%;background:var(--ai)"></i></span><span class="v">$1.50</span></div><div class="brow"><span>高级渲染扩成竖版 5 张</span><span class="trk"><i style="width:11.3%;background:var(--ai)"></i></span><span class="v">$0.75</span></div><div class="brow"><span>工序图 3 张 + 装门板图的底图 1 张</span><span class="trk"><i style="width:9.1%;background:var(--ai)"></i></span><span class="v">$0.60</span></div><div class="brow"><span>3D 设计图 2 张</span><span class="trk"><i style="width:4.5%;background:var(--ai)"></i></span><span class="v">$0.30</span></div><div class="brow"><span>结尾生活场景图 1 张</span><span class="trk"><i style="width:2.3%;background:var(--ai)"></i></span><span class="v">$0.15</span></div><div class="brow"><span>楼外示意（Seedream）</span><span class="trk"><i style="width:1.2%;background:var(--ai)"></i></span><span class="v">$0.08</span></div><div class="brow"><span>克隆声配音（每句 3 条挑 1）</span><span class="trk"><i style="width:1.0%;background:var(--ai)"></i></span><span class="v">$0.07</span></div><div class="brow"><span>背景音乐</span><span class="trk"><i style="width:0.5%;background:var(--ai)"></i></span><span class="v">$0.03</span></div>
+      </div>
+      <p class="muted">只算 v10 成片里真用到的素材，以及生成它们必须先做的底图（破败版要先有现场图，装门板图以餐边柜完工图为底）。高级渲染原图是 10 月 16 日做厦门 10 个案例的效果图时就生成好的，钱记在那一轮，这里只算把它扩成竖版的钱。</p>
+      <h3>试过又弃用 $10.93（单列，不算进品牌版）</h3>
+      <div class="bars">
+        <div class="brow"><span>「往前一个环节」工序图 + 视频（v6 换掉）</span><span class="trk"><i style="width:21.0%;background:var(--ink3)"></i></span><span class="v">$2.30</span></div><div class="brow"><span>运镜动画 5 段（v7 删掉）</span><span class="trk"><i style="width:16.0%;background:var(--ink3)"></i></span><span class="v">$1.75</span></div><div class="brow"><span>现场→完工变身 5 段（v6 换成 3D 变身）</span><span class="trk"><i style="width:16.0%;background:var(--ink3)"></i></span><span class="v">$1.75</span></div><div class="brow"><span>旧终点（AI 完工图）的 3D 变身 5 段（v10 起不用）</span><span class="trk"><i style="width:16.0%;background:var(--ink3)"></i></span><span class="v">$1.75</span></div><div class="brow"><span>其余 4 间安装视频</span><span class="trk"><i style="width:12.8%;background:var(--ink3)"></i></span><span class="v">$1.40</span></div><div class="brow"><span>其余 3 间生活场景图（含 1 次下载中断）</span><span class="trk"><i style="width:5.5%;background:var(--ink3)"></i></span><span class="v">$0.60</span></div><div class="brow"><span>其余 4 间 AI 完工图（旧变身终点）</span><span class="trk"><i style="width:5.5%;background:var(--ink3)"></i></span><span class="v">$0.60</span></div><div class="brow"><span>鞋柜现场图 3 次（鞋柜后来不进片）</span><span class="trk"><i style="width:4.1%;background:var(--ink3)"></i></span><span class="v">$0.45</span></div><div class="brow"><span>高级渲染扩图重出 2 张（吊顶出现接缝）</span><span class="trk"><i style="width:2.7%;background:var(--ink3)"></i></span><span class="v">$0.30</span></div><div class="brow"><span>早期配音（v1/v2 口播改过）</span><span class="trk"><i style="width:0.3%;background:var(--ink3)"></i></span><span class="v">$0.03</span></div>
+      </div>
+      <p class="muted">都是改版过程中换掉、哪一版都没进片的素材。这次把变身终点换成高级渲染，新花了 $2.80（扩竖版 5 张 $0.75 + 吊顶接缝重出 2 张 $0.30 + 新变身 5 段 $1.75），被换下的旧变身 $1.75 记在上面的弃用里。本案 cost.log 合计 $17.84 = 品牌版成片用到 $6.63 + 弃用 $10.93 + 用户版 $0.28（配音 $0.13 + 结尾多用的 1 张次卧2 生活场景图 $0.15）。</p></div>
+    <div><h3>还要你定的</h3><ul class="todo-list">
+            <li>第 3 步打分规则目前是示例，要不要按你们的标准改</li>
+      <li>尾图门店名、电话、二维码：现在是占位；v3 片尾用 logo 收，尾图没放进成片</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="user">
+  <h2><span class="no">+</span>用户版 v3 · 小红书业主分享视角 <span class="st part">待你确认</span></h2>
+  <p class="sub">同一套素材，换一种讲法。品牌版是业主口吻，中间插一句店方的话，带店名和招揽；用户版照小红书上业主自己发帖的样子，全程是业主讲给要做柜子的人的三件事，结尾请大家评论区提问，不报区名、不报店名、不招揽。画面上，用户版的真实照片在第 2 段（量尺那天）、第三条经验（墙宽）和施工段里的量尺照、安装照；开头、走房、结尾和施工段的工序视频跟品牌版一样是 AI 画面。下面以复刻好的品牌版 v10 为基准，逐段标出哪里一样、哪里改了。v3 和 v2 的区别只有一处：开头和走房的 3D 变身同品牌版一起换成了以高级渲染为终点，脚本和配音没动。</p>
+  <div class="vid2">
+    <div><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step8/c04_v10.jpg" controls playsinline preload="none"></video><div class="cap">基准：品牌版 v10（68.4 秒）</div></div>
+    <div><video src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/c04_user_v3.mp4" poster="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/c04_user_v3.jpg" controls playsinline preload="none"></video><div class="cap">用户版 v3（77.3 秒）</div></div>
+  </div>
+  <h3>逐段对比：两版各 10 段，对照成 11 行 —— 相同 4 · 改了 3 · 整段换了 2 · 新增 1 · 去掉 1</h3>
+  <div class="cmpwrap">
+    <div class="chead"><span></span><span>品牌版 v10（基准）</span><span>用户版 v3</span><span>区别 / 为什么</span></div>
+    <div class="crow warn"><div class="ctag">改了</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b10_hook.jpg" alt=""><span class="dur">4.9s</span></div><p>AI 楼外 + 红框圈一户 + 大字「5处柜子 一次做完」→ 餐边柜破旧→高级渲染变身；口播「这就是我在厦门集美的新房，五处柜子，一次全部做完」；底部小字「具体以实际上门测量为准」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u3_hook.jpg" alt=""><span class="dur">5.2s</span></div><p>直接放次卧2 破旧 → 高级渲染变身 + 大字「5处柜子 我全程自己盯」；口播「五处柜子，从量尺到安装我全程自己盯，这三件事一定要提前做」</p></div>
+      <div class="cdiff">去掉「厦门集美」和 AI 楼外，变身提前、换成次卧2；小红书业主帖常见的先给结果、再预告干货的开头；业主帖不带商家小字，「具体以实际上门测量为准」去掉</div></div><div class="crow warn"><div class="ctag">改了</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_before.jpg" alt=""><span class="dur">5.5s</span></div><p>破旧版（AI）快切；口播「这是量尺那天拍的：吊顶刚做好，地上铺着保护膜，电线还垂在外面」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_before.jpg" alt=""><span class="dur">4.0s</span></div><p>真实量尺照快切；口播「这是量尺那天，吊顶刚做好，地上还铺着保护膜」</p></div>
+      <div class="cdiff">这段画面换回真实量尺照，口播说保护膜、画面里也有保护膜（品牌版这里画面是 AI 破旧版）</div></div><div class="crow warn"><div class="ctag">换了</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_brand.jpg" alt=""><span class="dur">4.8s</span></div><p>品牌花字；口播「四月十六号，我找了有大有小全屋定制，在群里约量尺」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_progress.jpg" alt=""><span class="dur">10.3s</span></div><p>经验一：聊天图（业主手机视角）红框圈「我让我爱人回去工地把施工进度发群里下…」→ 店方「可以的，先拍照发出」→ 量尺条件；口播「第一，约量尺之前，先把工地拍照发到群里…店里回我…师傅四十八小时内上门」</p></div>
+      <div class="cdiff">整段替换：不报店名、不打品牌，换成业主的第一条经验，证据是聊天原话</div></div><div class="crow warn"><div class="ctag">换了</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_needs.jpg" alt=""><span class="dur">6.3s</span></div><p>业主三条要求逐条弹出（进度发群 / 蒸烤机尺寸 / 差价怎么补）；口播「我的要求就三条：进度先发群里看，蒸烤机尺寸要对上，差价怎么补说清楚」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_size.jpg" alt=""><span class="dur">7.3s</span></div><p>经验二：聊天图红框圈业主发的蒸烤一体机机器尺寸 + 开孔尺寸；口播「第二，家电尺寸提前给…我直接发进了群」</p></div>
+      <div class="cdiff">整段替换：从列出三条要求，换成业主讲自己做了什么；「差价怎么补」店方没给结论（案例资料记的是店方只反问「刚刚付了多少」），用户版不写</div></div><div class="crow ai"><div class="ctag">去掉</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_meme.jpg" alt=""><span class="dur">5.1s</span></div><p>店方梗句「业主连机器尺寸都发来了，我们当然放在心上，照着机器留好位！」+ 贴纸</p></div>
+      <div class="cside"><div class="cimg"><div class="none">用户版去掉</div></div><p>—</p></div>
+      <div class="cdiff">这是店方口吻，用户版不要</div></div><div class="crow hu"><div class="ctag">相同</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_design.jpg" alt=""><span class="dur">5.3s</span></div><p>电脑屏 3D 方案；口播「方案出来：餐边柜做拱形门，次卧榻榻米加书桌，阳台一整面储物柜」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_design.jpg" alt=""><span class="dur">5.3s</span></div><p>同左（口播直接复用品牌版这一句的配音）</p></div>
+      <div class="cdiff">—</div></div><div class="crow prog"><div class="ctag">新增</div>
+      <div class="cside"><div class="cimg"><div class="none">品牌版没有这段</div></div><p>—</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_width.jpg" alt=""><span class="dur">8.1s</span></div><p>经验三：量尺照上的墙宽 3305 → 安装照；口播「第三，墙宽和柜子宽度对一对…三个柜子合起来三米二九五，刚好放下」</p></div>
+      <div class="cdiff">业主帖常见的「核尺寸」干货；3305 来自量尺照，3295 = 报价表 672 + 2090 + 533</div></div><div class="crow hu"><div class="ctag">相同</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_install.jpg" alt=""><span class="dur">10.8s</span></div><p>量尺 → 3D 方案 → 开料 → 送货 → 安装 → 装门板 → 安装照（无口播）</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_install.jpg" alt=""><span class="dur">10.8s</span></div><p>同左</p></div>
+      <div class="cdiff">两版都去掉了下半截黑底</div></div><div class="crow hu"><div class="ctag">相同</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_card.jpg" alt=""><span class="dur">2.2s</span></div><p>黑底打字机字卡「4月17号量尺，5月21号柜子安装 / 一起看看」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_card.jpg" alt=""><span class="dur">2.2s</span></div><p>同左</p></div>
+      <div class="cdiff">—</div></div><div class="crow hu"><div class="ctag">相同</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b10_walk.jpg" alt=""><span class="dur">19.5s</span></div><p>5 处破旧 → 高级渲染 3D 变身走房</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u3_walk.jpg" alt=""><span class="dur">19.5s</span></div><p>同左</p></div>
+      <div class="cdiff">—</div></div><div class="crow warn"><div class="ctag">改了</div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/b_end.jpg" alt=""><span class="dur">4.1s</span></div><p>logo 结尾；口播「厦门想做柜子的，直接评论区留言！」；底部小字「具体以实际上门测量为准」</p></div>
+      <div class="cside"><div class="cimg"><img src="https://pub-667af1183df84306ad1f8d1cec9bd192.r2.dev/replica-production/research/case-pipeline-20261022/media/step9/u_end.jpg" alt=""><span class="dur">4.6s</span></div><p>生活场景图慢推；口播「要做柜子的，还有什么想问的，评论区问我」</p></div>
+      <div class="cdiff">不放 logo、不招揽、不带底部小字，改成业主邀请提问</div></div>
+  </div>
+  <h3>这一轮按你说的改了什么</h3>
+  <ul class="todo-list">
+    <li><b>开头「厦门集美」去掉</b>：小红书业主帖口播一般不报区名；「集美」是从报价单上的「灌口镇」推出来的，本来也没核过。</li>
+    <li><b>聊天记录换成业主视角</b>：原截图是店方手机截的（店方的蓝色气泡在右边），业主讲自己的事说不通。现在按业主手机重排：业主绿色气泡在右、店方白色气泡在左，只留了几条，其余消息省略；留下的文字取自原截图，中间删过字的地方用「……」标出；头像、群名、昵称都用色块；画面左上角标「聊天原话 · 按业主手机视角重排」。「若未达到量尺标准上门一次增收200元」是价格，没放进图里。</li>
+    <li><b>品牌版 32–42 秒（施工段）下半截黑</b>：合成程序的问题，施工段带了一层把画面下半部分压暗到 5% 的渐变（福州原片施工段没有）。品牌版重出 v9（只改这一处），第 6 步第 7 段和第 8 步的视频已换成 v9；用户版施工段（40–51 秒）同样去掉了。</li>
+  </ul>
+  <h3>成本核算</h3>
+  <div class="two">
+    <div>
+      <div class="bars">
+        <div class="brow"><span>品牌版（成片用到的素材）</span><span class="trk"><i style="width:100%;background:var(--ai)"></i></span><span class="v">$6.63</span></div>
+        <div class="brow"><span>用户版 v1 配音（已被 v2 取代）</span><span class="trk"><i style="width:1.1%;background:var(--prog)"></i></span><span class="v">$0.07</span></div>
+        <div class="brow"><span>用户版 v2 配音</span><span class="trk"><i style="width:0.9%;background:var(--prog)"></i></span><span class="v">$0.06</span></div>
+        <div class="brow"><span>用户版结尾多用 1 张生活场景图</span><span class="trk"><i style="width:2.3%;background:var(--prog)"></i></span><span class="v">$0.15</span></div>
+      </div>
+      <p class="muted">用户版 v2 这一次只花了配音：7 句新口播，每句生成 3 条，挑转写最准、语调起伏大的一条（21 条共 639 字，$0.064）；「方案出来」那句直接用品牌版的配音。用户版先出过一版 v1（视角不对，已被 v2 取代），两轮配音共 $0.13；一次做对的话约 $0.06。v3 没有新生成任何素材，只是重新合成：变身直接复用品牌版那 5 段。用户版结尾比品牌版多用 1 张次卧2 生活场景图，是早先已经生成好的，$0.15 记在用户版名下。所以用户版实际共花 $0.28（其中 v1 配音 $0.07 已被取代）；按一次做对算，比品牌版多花 $0.21。数字取自本案 cost.log：品牌版成片用到 $6.63，试过又弃用的 $10.93 不算进品牌版（第 8 步下面单列）。</p>
+    </div>
+    <table class="t ctable">
+      <tr><th>花在哪</th><th>品牌版</th><th>用户版比品牌版多花（按一次做对）</th></tr>
+      <tr><td>改图（Nano Banana Pro）+ 楼外（Seedream）</td><td class="n">$3.38</td><td class="n">$0.15（结尾多用 1 张生活场景图）</td></tr>
+      <tr><td>可灵动画（3D 变身、工序、安装，只算成片用到的）</td><td class="n">$3.15</td><td class="n">$0（没有新生成）</td></tr>
+      <tr><td>克隆声配音</td><td class="n">$0.07</td><td class="n">$0.064</td></tr>
+      <tr><td>背景音乐</td><td class="n">$0.03</td><td class="n">$0（复用）</td></tr>
+      <tr><td>聊天图重排、合成出片</td><td class="n">本机 $0</td><td class="n">本机 $0</td></tr>
+      <tr><td><b>合计</b></td><td class="n"><b>$6.63</b></td><td class="n"><b>$0.21（约品牌版的 3%）</b></td></tr>
+    </table>
+  </div>
+  <p class="note">结论：钱几乎都花在素材上（改图 + 动画约占品牌版的 98%），素材生成一次就能给多个版本共用。每多一个视角的版本，只多配音钱（约 $0.06）、个别换用的素材（这次 1 张图 $0.15）和本机几分钟合成，成本不会明显增加。</p>
+</section>
+
+<p class="muted">品牌版对外写「厦门集美」（由报价单「灌口镇」推出，待核），用户版不报区名；页面不含姓名、头像、电话、地址、单号。AI 生成的画面（楼外、破旧版、效果图、施工图、生活场景图、动画）发布时需标注为示意，用户版同样要标。</p>
+</div>
+</body>
+</html>
