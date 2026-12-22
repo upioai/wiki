@@ -1822,6 +1822,20 @@
       </dl>
     </div>
 
+    <div class="bug" id="W-124" style="--bc:#d03b3b">
+      <div class="bh"><code class="bid">W-124</code><b>客户发语音，读屏把相邻的图片和语音并读成一个气泡「[图片] [语音]」，程序把这几个占位字当成了语音转写：没去点「转文字」，AI 照着占位字回了客户</b><span class="bst open">已修复 · 1.25.53 已推送待装机</span></div>
+      <dl>
+        <dt>现场</dt><dd>10-21 15:24，电脑 C 上一位客户连发一张图片和一条语音。程序读聊天画面时把这两条读成了一个气泡，文字是「[图片] [语音]」。服务端记录这一轮「语音已转写」（<code>llm_call_provenance</code> 07:24:58Z，<code>voiceTranscribed=true</code>），AI 回复里说语音没转出来。</dd>
+        <dt>影响</dt><dd>客户的语音内容没被读到，AI 按空内容作答；本该触发的「语音没转写就不回」保护也没生效。</dd>
+        <dt>原因</dt><dd><code>cloudpc/windows-weixin/vision.py</code> 的 <code>_resolve_voice_transcript</code> 有三个转写来源，第 3 个（最新一条左侧气泡就是语音那条时，把它的文字当转写）只认逐字等于「[语音]」的气泡为语音；「[图片] [语音]」不逐字相等，于是被当成了客户说的话、成了转写。端上因此以为转过了，不点「转文字」；<code>runner.py</code> 里「没转写不回」那道闸也只认逐字的「[语音]」，同样放行。服务端 <code>src/lib/wecom/voice-transcript.ts</code> 的 <code>parseVoiceTranscript</code> 只核对转写是不是本轮消息的一部分，占位字恰好是，也照收。</dd>
+        <dt>怎么修</dt><dd>已做（wecom-chat #2347，1.25.53）：① 新增 <code>is_placeholder_only</code>（整段只有媒体占位和 / 或语音时长，如「[图片] [语音]」、<code>15"</code>）和 <code>is_voice_like</code>（这类并读气泡也按语音认）；② 三个转写来源都不再接受只有占位的文字，补转写和「没转写不回」闸改用新判定，占位字被清空后照常去点「转文字」；③ 服务端 <code>parseVoiceTranscript</code> 同口径兜底，占位字不算转写。电脑端测试 2473 条通过。<br>待做：三台装上 1.25.53。</dd>
+        <dt>验证</dt><dd>回归测试覆盖「[图片] [语音]」、纯时长、正常转写三种情况；没有独立检验；装机后还没有真实语音样本。</dd>
+        <dt>还没解决</dt><dd>同一会话 15:38 那条回复被删改过（<code>weixin_reply_rewritten</code>），删掉了模型原话里的一句，是否属于程序问题还没查。</dd>
+        <dt>相关</dt><dd><a href="#W-106">W-106</a>（同一电脑上销售手发消息补记）。</dd>
+        <dt>怎么验收</dt><dd>装上 1.25.53 后，客户发语音时日志出现点「转文字」的记录（<code>voice_translate</code>），服务端不再出现转写内容只有占位字的 <code>voiceTranscribed=true</code>。</dd>
+      </dl>
+    </div>
+
     <div class="bug" id="W-126" style="--bc:#d03b3b">
       <div class="bh"><code class="bid">W-126</code><b>新好友通过后，申请话术下面只有一行「你已添加了…」灰字，程序量这一行太矮、不去读它，没认出是新好友，当老客户发了召回</b><span class="bst wait">修复已发布（1.26.9）· 三台已装（10-29）· 最近 3 天电脑 B、C 没再出现「灰字太矮不读」的日志（事发的电脑 A 这次没核到） · 未独立检验 · 未验收</span></div>
       <dl>
@@ -1936,16 +1950,16 @@
     </div>
 
     <div class="bug" id="W-134" style="--bc:#d03b3b">
-      <div class="bh"><code class="bid">W-134</code><b>新好友被销售先手发了招呼，程序没认出他是新好友：往上翻找通过提示的扫描一翻就到顶、翻了 0 屏，服务端又没有他的通过记录，当老客户排了召回，发前读屏失败还照发</b><span class="bst open">代码可解释 · 现场为转述未直接核 · 未修 · 修法计划中</span></div>
+      <div class="bh"><code class="bid">W-134</code><b>新好友被销售先手发了招呼，程序没认出他是新好友：往上翻找通过提示的扫描一翻就到顶、翻了 0 屏，服务端又没有他的通过记录，当老客户排了召回，发前读屏失败还照发</b><span class="bst wait">端上代码已修（1.26.25，11-11 合并）· 11-11 查时三台都没装 · 服务端兜底规则没改 · 未验收</span></div>
       <dl>
         <dt>现场</dt><dd>电脑 B，10-26 一位当天新加的好友（客户信息不写）。15:36 销售在电脑上手发了一句招呼；17:30 程序判「最新一条不是系统提示」，跳过首触；往上翻找通过提示的扫描因为聊天一屏装得下、一翻就到顶，结果是「到顶、翻了 0 屏」；服务端没有这位的新好友记录，把他当老客户排了召回；发前读屏失败（<code>separator_unknown_or_invalid</code>），服务端按兜底规则 <code>read_status=failed_fallback</code> 放行发送。以上时间和结果来自排查同事的转述，本卡没有直接查库或日志。</dd>
         <dt>影响</dt><dd>这位新好友没有走首触，被当老客户召回；按转述他收到了这条召回，送达本卡未直接核。同形态（销售先手发招呼、聊天一屏装得下）有多少位，没有统计。</dd>
-        <dt>根因</dt><dd>以下按 Akke-AI/wecom-chat 主干（11-11 取）代码逐段对照：<br>① 要不要往上翻：<code>cloudpc/windows-weixin/friend_accept_scan.py</code> 的 <code>scan_wanted</code> 只在当前屏读不到带日期的通过提示（没认出提示，或提示的日期条没读到）时才翻。<br>② <code>scan()</code>（第 79–104 行）每一轮先 <code>scroll_up()</code> 再 <code>read_view()</code>：第一次往上滚就滚不动（<code>RP.TOP</code>）时直接返回 <code>Scan(TOP, screens=0)</code>；当前这一屏在进扫描前读过一次，扫描里不会再读。聊天一屏装得下的新好友，结果就是 <code>outcome=top screens=0</code>，不记通过。<br>③ 没有通过记录，召回照排：W-139 加的那道闸 <code>newFriendNotTouched</code>（<code>src/lib/wecom/weixin-friend-lifecycle.ts</code>）在库里没有这位的生命周期行时回 false，管不到他。<br>④ 发前读屏失败（<code>status: "failed"</code>）：<code>src/lib/wecom/windows-recall-service.ts</code> 第 888–902 行，客户端回执带了 <code>newFriend</code> 标记会交首触，带了空会话未核实标记或判为暂时性失败会放回队列；这三项都不成立才走 <code>readFailureFallback</code>（第 914 行起）——现场照发，按代码推演就是这三项都不成立：连续读失败未满 3 次、客户资格闸过、当天兜底没封顶、能选出话题，就返回 <code>send: true, read_status: "failed_fallback"</code>。这条兜底是 09-23 运营定的，回过话的客户读不到也兜底（#1586）。</dd>
-        <dt>怎么修</dt><dd>未修。计划两处，都还没开发：① 扫描到顶时，回头再读一遍当前这一屏，不要只返回「到顶」；② 服务端：发前读屏失败、且这个会话库里没有任何历史消息时，不给兜底、不照发。</dd>
-        <dt>验证</dt><dd>代码部分：11-11 对着 <code>origin/main</code> 逐行读过 ①–④；<code>friend_accept_scan.py</code> 自 10-21 的 W-112（#2331，1.25.48）后没有改动，10-27 以来也没有；<code>windows-recall-service.ts</code> 10-27 以来有两次提交（#2452 加了 W-139 那道闸，#2478 整仓审计删了一个没人引用的常量），读屏失败那一段（第 888 行起）与 10-27 之前的版本逐行对过，没有变化。现场部分（时间、<code>screens=0</code>、读屏失败原因）来自转述，没有复现用例，没有独立检验。</dd>
-        <dt>还没解决</dt><dd>全部没解决。另有两点未核：① 计划修法 ① 回头再读当前屏，未必认得出：认通过提示靠的是最新一条或对方那条通过气泡，销售发过招呼后重读同一屏可能仍认不出（按代码推演），认出了能不能读出日期条还取决于那次识图，都没验证；② 计划修法 ② 要求库里没有历史消息，而这一位 15:36 销售手发的招呼是否已进库，没查，进了的话这条规则拦不住他。</dd>
+        <dt>根因</dt><dd>以下按修复前的 Akke-AI/wecom-chat 主干（11-11 取）代码逐段对照：<br>① 要不要往上翻：<code>cloudpc/windows-weixin/friend_accept_scan.py</code> 的 <code>scan_wanted</code> 只在当前屏读不到带日期的通过提示（没认出提示，或提示的日期条没读到）时才翻。<br>② <code>scan()</code>（第 79–104 行）每一轮先 <code>scroll_up()</code> 再 <code>read_view()</code>：第一次往上滚就滚不动（<code>RP.TOP</code>）时直接返回 <code>Scan(TOP, screens=0)</code>；当前这一屏在进扫描前读过一次，扫描里不会再读。聊天一屏装得下的新好友，结果就是 <code>outcome=top screens=0</code>，不记通过。<br>③ 没有通过记录，召回照排：W-139 加的那道闸 <code>newFriendNotTouched</code>（<code>src/lib/wecom/weixin-friend-lifecycle.ts</code>）在库里没有这位的生命周期行时回 false，管不到他。<br>④ 发前读屏失败（<code>status: "failed"</code>）：<code>src/lib/wecom/windows-recall-service.ts</code> 第 888–902 行，客户端回执带了 <code>newFriend</code> 标记会交首触，带了空会话未核实标记或判为暂时性失败会放回队列；这三项都不成立才走 <code>readFailureFallback</code>（第 914 行起）——现场照发，按代码推演就是这三项都不成立：连续读失败未满 3 次、客户资格闸过、当天兜底没封顶、能选出话题，就返回 <code>send: true, read_status: "failed_fallback"</code>。这条兜底是 09-23 运营定的，回过话的客户读不到也兜底（#1586）。</dd>
+        <dt>怎么修</dt><dd>端上已修：<code>Akke-AI/wecom-chat</code> #2505（11-11 合并，版本号 1.26.25）。往上翻之前先看当前这一屏：只有我方气泡、且最下面一块确认是我方时，单独读一次上面的居中灰字；灰字是「你已添加了…」、自带的日期条在 3 天内，就记下通过时间，并把销售那句招呼同步进库，不再当老客户。升级前已经翻过、结果是到顶的 3 天内新好友，会重看一次。服务端没改：原计划的那道闸（库里没有历史消息就不兜底）在独立检验时发现会砍掉运营定的兜底规则，已撤掉，要不要另加由运营定。</dd>
+        <dt>验证</dt><dd>代码部分：11-11 对着 <code>origin/main</code> 逐行读过 ①–④；<code>friend_accept_scan.py</code> 自 10-21 的 W-112（#2331，1.25.48）后没有改动，10-27 以来也没有；<code>windows-recall-service.ts</code> 10-27 以来有两次提交（#2452 加了 W-139 那道闸，#2478 整仓审计删了一个没人引用的常量），读屏失败那一段（第 888 行起）与 10-27 之前的版本逐行对过，没有变化。现场部分（时间、<code>screens=0</code>、读屏失败原因）来自转述，登记时没有复现用例。修复 #2505 补了 20 条用例，其中 19 条在旧代码上会失败；Windows 端测试 2757 条通过（PR 自述）。</dd>
+        <dt>还没解决</dt><dd>① 装机：11-11 查时三台销售电脑都还没装上 1.26.25，之后的装机情况本卡没有再核。② #2505 写明的三种情况仍会漏：发前读屏读得成、但端上没认出通过提示；灰字读到了、日期条没读到；召回回读失败时的新好友判别看不见我方气泡上面的灰字。③ 独立检验第一轮没过，问题都在已撤掉的服务端那部分；撤掉后的版本还没复检。</dd>
         <dt>相关</dt><dd><a href="#W-112">W-112</a>（扫描找通过提示的同一份代码）、<a href="#W-139">W-139</a>（新好友没首触、召回发成第一句）、<a href="#W-109">W-109</a>（读不成时服务端兜底发）。</dd>
-        <dt>怎么验收</dt><dd>按计划的修法：同形态（新好友被销售先手发招呼、聊天一屏装得下）日志里 <code>friend_accept_scan … outcome=</code> 不再是 <code>top screens=0</code>，库里有这位的通过记录；或发前读屏失败、库里又没有这个会话的历史消息时，不再出现 <code>failed_fallback</code> 发出（这一轮不发）。</dd>
+        <dt>怎么验收</dt><dd>装上 1.26.25 及以后，同形态的新好友日志出现 <code>friend_accept_scan … outcome=fresh screens=0 … why=notice_above_ours</code>，随后 <code>friend_accepted … reported=True</code>，库里有这位的通过记录；不再出现 <code>outcome=top screens=0</code> 且没有 <code>notice_above_ours</code>。</dd>
       </dl>
     </div>
 
@@ -2048,7 +2062,7 @@
 </div>
 <div id="tip" role="tooltip"></div>
 
-<script src="/akke/personal-wechat-pc-bug-guide.js?v=h04cb1f87f1"></script>
+<script src="/akke/personal-wechat-pc-bug-guide.js?v=hca59c40e46"></script>
 <script>
 const API_BASE = "https://wecom-chat.vercel.app/api/public/weixin-pc-live";
 const MACHINES = [
