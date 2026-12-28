@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>住宿费用计算器</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#23211c;--sub:#6f6a5e;--line:#e2dccd;--acc:#b4531a;--acc2:#1f6f5c;--warn:#fbf0d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;margin:8px 0 4px;letter-spacing:.02em}
+.lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--sub);margin:12px 0 4px}
+input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hint{font-size:13px;color:var(--sub);margin-top:4px;min-height:1.2em}
+.err{color:#b3261e;font-size:14px;margin-top:12px}
+.res{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
+.big{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.big b{font-size:30px;color:var(--acc);font-variant-numeric:tabular-nums}
+.refund .big b{color:var(--acc2)}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{display:block;color:var(--sub)}
+.note{background:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+details{font-size:14px;color:var(--sub)}
+details summary{cursor:pointer;color:var(--ink);font-weight:600}
+details li{margin:4px 0}
+.muted{color:var(--sub)}
+@media(max-width:420px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>住宿费用计算器</h1>
+<p class="lead">填房间号和入住、退房日期，算出要付多少；提前退房再填实际退房日期，算出退多少。</p>
+
+<section class="card">
+  <h2>① 入住要付多少</h2>
+  <label for="room">房间号</label>
+  <input id="room" list="rooms" inputmode="text" autocomplete="off" placeholder="例如 8301">
+  <datalist id="rooms"></datalist>
+  <div class="hint" id="roomHint"></div>
+  <div class="row">
+    <div><label for="ci">入住日期</label><input id="ci" type="date"></div>
+    <div><label for="co">退房日期</label><input id="co" type="date"></div>
+  </div>
+  <label for="desks">工位数量</label>
+  <input id="desks" type="number" min="1" max="6" step="1" value="1" inputmode="numeric">
+  <div id="out1"></div>
+</section>
+
+<section class="card refund">
+  <h2>② 提前退房退多少</h2>
+  <label for="early">实际退房日期（早于上面的退房日期）</label>
+  <input id="early" type="date">
+  <div id="out2"><p class="hint">先把上面三项填好，再填这里。</p></div>
+</section>
+
+<section class="card">
+  <details>
+    <summary>计算规则</summary>
+    <ul>
+      <li>天数 = 退房日期 − 入住日期，退房当天不算。一周按 7 天，一个月按 30 天。</li>
+      <li>房间定价是月费；周费 = 月费 ÷ 30 × 7；一天 = 周费 ÷ 7。</li>
+      <li>房费：1–3 天按天；4–7 天按 1 周；8–10 天按 1 周 + 天数；11–14 天按 2 周；15–18 天按 2 周 + 天数；19–30 天转月费。超过 30 天，每满 30 天算一个月，余下天数同上。</li>
+      <li>工位费：1–7 天 70 元（1 周）；8–14 天 140 元（2 周）；15–30 天转月费 300 元。2026 年 12 月 15 日之前不收。</li>
+      <li>内测期房费优惠：2026-12-01 至 12-31 免房费；2027-01-01 至 02-28 五折；2027-03-01 至 05-31 八折。跨优惠期的，按每一天所在的优惠期分别算。优惠只针对房费。</li>
+      <li>提前退房：按周付的不退；转了月费的，退款 = 已付 − 按实际住的天数重新算出的费用。房费住满 19 天不退，工位费住满 15 天不退。</li>
+      <li>提前退订需提前 5 天说明。水电费另计，不在本页金额里。</li>
+    </ul>
+  </details>
+</section>
+<p class="muted" style="font-size:12px;text-align:center">结果供参考，以实际结算为准。</p>
+</main>
+<script>
+// 住宿 + 工位 费用计算（规则来自饭粒 12-28 两张截图；价格表待填）
+// 约定：天数 = 退房日 - 入住日（退房当天不算）；所有日期按本地日历日处理。
+const CONFIG = {
+  // 房间号 -> 房费（原价）。待饭粒提供，下面是占位。
+  rooms: /*ROOMS*/{"8301": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2400}, "8302": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8303": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2800}, "8305": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2400}, "8306": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8307": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8308": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8309": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2400}, "8310": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2800}, "8311": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2400}, "8312": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2800}, "8313": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2800}, "8315": {"type": "双人间", "floor": "3层", "bed": "并排", "month": 2400}, "8316": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8317": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8318": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8319": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8320": {"type": "双人间", "floor": "3层", "bed": "上下铺", "month": 2400}, "8321": {"type": "四人间", "floor": "3层", "month": 2800}, "8322": {"type": "四人间", "floor": "3层", "month": 2800}, "8323": {"type": "单人间", "floor": "3层", "month": 2000}, "8325": {"type": "单人间", "floor": "3层", "month": 2000}, "8326": {"type": "单人间", "floor": "3层", "month": 2000}, "8327": {"type": "单人间", "floor": "3层", "month": 2000}, "8328": {"type": "单人间", "floor": "3层", "month": 2000}, "8329": {"type": "单人间", "floor": "3层", "month": 2100}, "8330": {"type": "单人间", "floor": "3层", "month": 2000}, "8331": {"type": "单人间", "floor": "3层", "month": 2200}, "8332": {"type": "单人间", "floor": "3层", "month": 2000}, "8333": {"type": "单人间", "floor": "3层", "month": 2200}, "8335": {"type": "单人间", "floor": "3层", "month": 2000}, "8336": {"type": "单人间", "floor": "3层", "month": 2000}, "8337": {"type": "单人间", "floor": "3层", "month": 2200}, "8338": {"type": "单人间", "floor": "3层", "month": 2000}, "8339": {"type": "单人间", "floor": "3层", "month": 2000}, "8340": {"type": "单人间", "floor": "3层", "month": 2000}, "8341": {"type": "单人间", "floor": "3层", "month": 2000}, "8342": {"type": "单人间", "floor": "3层", "month": 1800}, "8343": {"type": "六人间", "floor": "3层", "month": 3600}, "8345": {"type": "六人间", "floor": "3层", "month": 3600}, "8401": {"type": "单人间", "floor": "4层", "month": 2000}, "8402": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8403": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8405": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8406": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8407": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8408": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8409": {"type": "双人间", "floor": "4层", "bed": "上下铺", "month": 2400}, "8410": {"type": "双人间", "floor": "4层", "bed": "上下铺", "month": 2000}, "8411": {"type": "双人间", "floor": "4层", "bed": "上下铺", "month": 2400}, "8412": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8413": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8415": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8416": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2400}, "8417": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8418": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2400}, "8420": {"type": "四人间", "floor": "4层", "month": 3200}, "8421": {"type": "四人间", "floor": "4层", "month": 3200}, "8422": {"type": "四人间", "floor": "4层", "month": 3200}, "8423": {"type": "四人间", "floor": "4层", "month": 3200}, "8425": {"type": "四人间", "floor": "4层", "month": 3200}, "8426": {"type": "四人间", "floor": "4层", "month": 3200}, "8428": {"type": "四人间", "floor": "4层", "month": 3200}, "8429": {"type": "四人间", "floor": "4层", "month": 3200}, "8430": {"type": "四人间", "floor": "4层", "month": 3200}, "8431": {"type": "四人间", "floor": "4层", "month": 3200}, "8432": {"type": "四人间", "floor": "4层", "month": 3200}, "8433": {"type": "四人间", "floor": "4层", "month": 3200}, "8435": {"type": "四人间", "floor": "4层", "month": 3200}, "8436": {"type": "四人间", "floor": "4层", "month": 3200}, "8437": {"type": "四人间", "floor": "4层", "month": 3200}, "8438": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8439": {"type": "双人间", "floor": "4层", "bed": "并排", "month": 2800}, "8601": {"type": "单人间", "floor": "6层", "month": 2200}, "8602": {"type": "单人间", "floor": "6层", "month": 2000}, "8603": {"type": "单人间", "floor": "6层", "month": 2000}, "8605": {"type": "单人间", "floor": "6层", "month": 2000}, "8606": {"type": "单人间", "floor": "6层", "month": 2000}, "8607": {"type": "单人间", "floor": "6层", "month": 2000}, "8608": {"type": "单人间", "floor": "6层", "month": 2000}, "8609": {"type": "单人间", "floor": "6层", "month": 2000}, "8610": {"type": "单人间", "floor": "6层", "month": 2000}, "8611": {"type": "单人间", "floor": "6层", "month": 2000}, "8612": {"type": "单人间", "floor": "6层", "month": 2000}, "8613": {"type": "单人间", "floor": "6层", "month": 2000}, "8615": {"type": "单人间", "floor": "6层", "month": 2000}, "8616": {"type": "单人间", "floor": "6层", "month": 2000}, "8617": {"type": "单人间", "floor": "6层", "month": 2000}, "8618": {"type": "单人间", "floor": "6层", "month": 2000}, "8619": {"type": "单人间", "floor": "6层", "month": 2000}, "8620": {"type": "单人间", "floor": "6层", "month": 2000}, "8622": {"type": "单人间", "floor": "6层", "month": 2000}, "8623": {"type": "单人间", "floor": "6层", "month": 2000}, "8625": {"type": "单人间", "floor": "6层", "month": 2000}, "8626": {"type": "单人间", "floor": "6层", "month": 2000}, "8627": {"type": "单人间", "floor": "6层", "month": 2000}, "8628": {"type": "单人间", "floor": "6层", "month": 2000}, "8629": {"type": "单人间", "floor": "6层", "month": 2000}, "8630": {"type": "单人间", "floor": "6层", "month": 2000}, "8631": {"type": "单人间", "floor": "6层", "month": 2000}, "8632": {"type": "单人间", "floor": "6层", "month": 2000}, "8633": {"type": "单人间", "floor": "6层", "month": 2000}, "8635": {"type": "单人间", "floor": "6层", "month": 2000}, "8636": {"type": "单人间", "floor": "6层", "month": 2000}, "8637": {"type": "单人间", "floor": "6层", "month": 2000}, "8638": {"type": "单人间", "floor": "6层", "month": 2000}, "8639": {"type": "单人间", "floor": "6层", "month": 2000}, "8640": {"type": "单人间", "floor": "6层", "month": 2000}, "8641": {"type": "单人间", "floor": "6层", "daily": 150}, "8419-A": {"type": "四人间", "floor": "4层", "month": 3200}, "8419-B": {"type": "单人间", "floor": "4层", "month": 1700}, "8427": {"type": "四人间", "floor": "4层", "month": 3200}, "8621-A": {"type": "单人间", "floor": "6层", "month": 1800}, "8621-B": {"type": "单人间", "floor": "6层", "month": 1800}, "8641-A": {"type": "单人间", "floor": "6层", "month": 1800}, "8641-B": {"type": "单人间", "floor": "6层", "month": 1600}}/*END*/,
+  deskWeek: 70,        // 工位周费 = 300 / 30 * 7
+  deskMonth: 300,      // 截图：自动转月费 300
+  deskFreeBefore: '2026-12-15', // 12-15 起收工位费
+  // 房费折扣期（含首尾两天）；不在任何一段内 = 原价
+  discounts: [
+    { from: '2026-12-01', to: '2026-12-31', factor: 0,   label: '免房费' },
+    { from: '2027-01-01', to: '2027-02-28', factor: 0.5, label: '5 折' },
+    { from: '2027-03-01', to: '2027-05-31', factor: 0.8, label: '8 折' },
+  ],
+};
+
+const DAY = 86400000;
+function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }
+function fmtDate(t) { return new Date(t).toISOString().slice(0, 10); }
+function daysBetween(a, b) { return Math.round((parseDate(b) - parseDate(a)) / DAY); }
+function round2(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+
+// 不足 30 天的那一段，房费按原价怎么计
+function roomPart(r, W, M) {
+  if (r <= 0) return { amt: 0, how: '' };
+  if (r <= 3) return { amt: r * W / 7, how: `${r} 天按天` };
+  if (r <= 7) return { amt: W, how: '1 周' };
+  if (r <= 10) return { amt: W + (r - 7) * W / 7, how: `1 周 + ${r - 7} 天` };
+  if (r <= 14) return { amt: 2 * W, how: '2 周' };
+  if (r <= 18) return { amt: 2 * W + (r - 14) * W / 7, how: `2 周 + ${r - 14} 天` };
+  return { amt: M, how: '转月费' };
+}
+function deskPart(r, D, DM) {
+  if (r <= 0) return { amt: 0, how: '' };
+  if (r <= 7) return { amt: D, how: '1 周' };
+  if (r <= 14) return { amt: 2 * D, how: '2 周' };
+  return { amt: DM, how: '转月费' };
+}
+function join(months, part) {
+  const a = []; if (months) a.push(`${months} 个月`); if (part.how) a.push(part.how); return a.join(' + ');
+}
+
+// 入住期内每一天的房费折扣系数、工位收费系数，取平均
+function factors(checkin, n, cfg) {
+  const t0 = parseDate(checkin); let rf = 0, df = 0; const seg = {};
+  const deskFrom = parseDate(cfg.deskFreeBefore);
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * DAY; let f = 1, label = '原价';
+    for (const d of cfg.discounts) if (t >= parseDate(d.from) && t <= parseDate(d.to)) { f = d.factor; label = d.label; }
+    rf += f; df += t >= deskFrom ? 1 : 0;
+    seg[label] = (seg[label] || 0) + 1;
+  }
+  return { room: rf / n, desk: df / n, seg, deskDays: df };
+}
+
+// 住 n 天应付多少
+function quote(roomNo, checkin, n, cfg = CONFIG, desks = 1) {
+  const room = cfg.rooms[roomNo];
+  if (!room) throw new Error('没有这个房间号');
+  if (!(n >= 1)) throw new Error('退房日期要晚于入住日期');
+  const months = Math.floor(n / 30), r = n % 30;
+  const week = room.week != null ? room.week : room.month * 7 / 30;   // 周费 = 月费 / 30 * 7
+  const rp = room.daily ? { amt: 0, how: `${n} 天 × ${room.daily} 元` } : roomPart(r, week, room.month);
+  const dp = deskPart(r, cfg.deskWeek, cfg.deskMonth);
+  const f = factors(checkin, n, cfg);
+  const roomBase = room.daily ? room.daily * n : months * room.month + rp.amt;
+  const deskBase = (months * cfg.deskMonth + dp.amt) * desks;
+  const roomFee = round2(roomBase * f.room), deskFee = round2(deskBase * f.desk);
+  return {
+    days: n, roomHow: room.daily ? rp.how : join(months, rp), deskHow: join(months, dp),
+    roomBase: round2(roomBase), roomFee, deskBase: round2(deskBase), deskFee,
+    total: round2(roomFee + deskFee), seg: f.seg, deskDays: f.deskDays,
+    monthly: { room: !!room.daily || months > 0 || r >= 19, desk: months > 0 || r >= 15 },
+  };
+}
+
+// 提前退房：原订 n 天，实际住 s 天
+function refund(roomNo, checkin, n, s, cfg = CONFIG, desks = 1) {
+  if (!(s >= 1)) throw new Error('提前退房日期要晚于入住日期');
+  if (s >= n) throw new Error('提前退房日期要早于原定退房日期');
+  const paid = quote(roomNo, checkin, n, cfg, desks), used = quote(roomNo, checkin, s, cfg, desks);
+  // 周付（没有转月费）提前退房不退
+  const roomBack = paid.monthly.room ? Math.max(0, round2(paid.roomFee - used.roomFee)) : 0;
+  const deskBack = paid.monthly.desk ? Math.max(0, round2(paid.deskFee - used.deskFee)) : 0;
+  return { paid, used, roomBack, deskBack, total: round2(roomBack + deskBack) };
+}
+
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const yuan = x => '¥' + x.toLocaleString('zh-CN', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('rooms').innerHTML = Object.keys(CONFIG.rooms).sort().map(k => `<option value="${esc(k)}">`).join('');
+function roomKey() { return $('room').value.trim().toUpperCase(); }
+function segText(q) { return Object.entries(q.seg).map(([k, v]) => `${k} ${v} 天`).join('，'); }
+function rows(q, desks) {
+  const deskNote = q.deskDays < q.days ? `其中 ${q.days - q.deskDays} 天在 12 月 15 日之前，不收` : '';
+  return `<table>
+    <tr><td>房费<small>${esc(q.roomHow)}；${esc(segText(q))}</small></td><td>${yuan(q.roomFee)}${q.roomFee !== q.roomBase ? `<small>原价 ${yuan(q.roomBase)}</small>` : ''}</td></tr>
+    <tr><td>工位费<small>${esc(q.deskHow)}${desks > 1 ? ` × ${desks} 个` : ''}${deskNote ? '；' + deskNote : ''}</small></td><td>${yuan(q.deskFee)}</td></tr>
+  </table>`;
+}
+function run() {
+  const k = roomKey(), room = CONFIG.rooms[k], ci = $('ci').value, co = $('co').value, early = $('early').value;
+  const desks = Math.max(1, Math.min(6, parseInt($('desks').value, 10) || 1));
+  $('roomHint').textContent = room ? `${room.floor} · ${room.type}${room.bed ? '（' + room.bed + '）' : ''} · ` + (room.daily ? `${room.daily} 元/天` : `月费 ${room.month} 元`) : (k ? '没有找到这个房间号' : '');
+  if (!room || !ci || !co) { $('out1').innerHTML = ''; $('out2').innerHTML = '<p class="hint">先把上面三项填好，再填这里。</p>'; return; }
+  const n = daysBetween(ci, co);
+  let q;
+  try { q = quote(k, ci, n, CONFIG, desks); } catch (e) { $('out1').innerHTML = `<p class="err">${esc(e.message)}</p>`; $('out2').innerHTML = ''; return; }
+  $('out1').innerHTML = `<div class="res"><div class="big"><span>共住 ${n} 天，应付</span><b>${yuan(q.total)}</b></div>${rows(q, desks)}<p class="note">水电费另计，不在这个金额里。</p></div>`;
+  if (!early) { $('out2').innerHTML = '<p class="hint">不提前退房就不用填。</p>'; return; }
+  try {
+    const s = daysBetween(ci, early), r = refund(k, ci, n, s, CONFIG, desks);
+    const why = [];
+    if (!r.paid.monthly.room) why.push('房费是按周付的，提前退房不退');
+    else if (r.roomBack === 0) why.push(room.daily ? '房费没有可退的部分' : '房费已住满 19 天，不退');
+    if (!r.paid.monthly.desk) why.push('工位费是按周付的，提前退房不退');
+    else if (r.deskBack === 0) why.push('工位费已住满 15 天，不退');
+    $('out2').innerHTML = `<div class="res"><div class="big"><span>实际住 ${s} 天，可退</span><b>${yuan(r.total)}</b></div>
+      <table>
+        <tr><td>房费退款<small>已付 ${yuan(r.paid.roomFee)}，按实住扣 ${yuan(r.paid.roomFee - r.roomBack)}（${esc(r.used.roomHow)}）</small></td><td>${yuan(r.roomBack)}</td></tr>
+        <tr><td>工位费退款<small>已付 ${yuan(r.paid.deskFee)}，按实住扣 ${yuan(r.paid.deskFee - r.deskBack)}（${esc(r.used.deskHow)}）</small></td><td>${yuan(r.deskBack)}</td></tr>
+      </table>
+      ${why.length ? `<p class="hint">${esc(why.join('；'))}。</p>` : ''}
+      <p class="note">提前退订需提前 5 天说明。</p></div>`;
+  } catch (e) { $('out2').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+['room', 'ci', 'co', 'early', 'desks'].forEach(id => $(id).addEventListener('input', run));
+</script>
+</body>
+</html>
